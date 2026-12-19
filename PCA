@@ -1,7 +1,27 @@
 PCA
 plink2 --vcf Reindeer_maf0.05_bial.vcf.gz --allow-extra-chr --chr-set 34 --set-all-var-ids '@:#:$r:$a' --extract adj.ld.prune.ids --pca 10 --out pc
 
-Vizualizing PCA
+Vizualing PCA:
+library(tidyverse)
+library(readxl)
+pca <- read.table("pca_pruned.eigenvec", header=FALSE)
+colnames(pca)[1] <- "ID"
+colnames(pca)[2:ncol(pca)] <- paste0("PC", 1:(ncol(pca)-1))
+eigenval <- scan("pca_pruned.eigenval")
+pve <- round(eigenval/sum(eigenval)*100,1)
+meta <- read_excel("Metadata.xlsx") 
+pca <- pca %>% left_join(meta, by = c("ID" = "ID")) 
+regions_colored <- readRDS("../../regions_colored.rds") 
+
+ggplot(pca,aes(PC1,PC2,color=Region)) +
+geom_point(size = 2) +
+labs(x = paste0("PC1 (", pve[1], "%)"), y = paste0("PC2 (", pve[2], "%)")) +
+scale_color_manual(values = regions_colored) +
+theme_minimal()
+ggsave("pca12_plot.png", width = 6, height = 5)
+
+
+Vizualizing Scree plot
 library(ggplot2)
 eigenval <- scan("pca_noprune.eigenval")
 pct_var <- eigenval / sum(eigenval) * 100
