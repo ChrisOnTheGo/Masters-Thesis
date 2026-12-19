@@ -1,6 +1,7 @@
 evalAdmix -plink Reindeer_pruned04.bed -fname Reindeer_pruned04_K7_run47.P -qname Reindeer_pruned04_K7_run47.Q -o K7.output.corres.txt
 
 Plotting:
+source("visFuns.R")
 meta <- read_excel("../../../../Metadata.xlsx")
 region_levels <- as.character(readRDS("../../../../regions_ordered.rds"))
 pop <- as.character(meta$Region)
