@@ -1,4 +1,18 @@
+BED=Reindeer_pruned     
+K=$(seq 1 10)          
+NRUNS=50            
 
+for K in $K; do
+  for i in $(seq 1 $NRUNS); do
+
+    admixture -s ${i} $Reindeer_pruned.bed ${K} \
+      > admixture_out/$Reindeer_pruned_K${K}_run${i}.log 2>&1
+
+    mv $Reindeer_pruned.${K}.Q admixture_out/$Reindeer_pruned_K${K}_run${i}.Q
+    mv $Reindeer_pruned.${K}.P admixture_out/$Reindeer_pruned_K${K}_run${i}.P
+
+  done
+done
 
 Vizualizing ADMIXTURE:
 library(readxl)
