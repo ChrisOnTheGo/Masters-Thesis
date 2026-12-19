@@ -1,0 +1,16 @@
+Finding duplicates
+bcftools query -f '%CHROM\t%POS\t%REF\t%ALT\n' Reindeer_filtered_renamed.vcf.gz | sort | uniq -d
+
+Biallelic
+bcftools view -m2 -M2 -v snps Reindeer_filtered_renamed.vcf.gz -Oz -o Reindeer_bial.vcf.gz
+
+vcftools --gzvcf Reindeer_bial.vcf.gz --max-missing 0.9 --recode --recode-INFO-all --out Reindeer_filtered.vcf.gz
+
+Filter for MAF
+bcftools view -q 0.05:minor -Oz -o Reindeer_bial_maf0.05.vcf.gz Reindeer_bial.vcf.gz 
+bcftools index Reindeer_bial_maf0.05.vcf.gz 
+
+LD-pruning with PCAOne
+PCAone -b Reindeer_maf0.05_bial -k 5 -o pcs
+PCAone -b Reindeer_maf0.05_bial -P pcs --ld-r2 0.4 --ld-bp 1000000 -o adj
+cut -f2 adj.ld.prune.in > adj.ld.prune.ids
