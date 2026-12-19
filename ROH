@@ -1,0 +1,47 @@
+plink --bfile Reindeer_bial_no_Outgroups --allow-extra-chr --chr-set 34 --chr 1-34 --maf 0.05 --homozyg --homozyg-window-het 3 --homozyg-window-missing 20 --out roh_results 
+
+for iid in $(awk '{print $2}' individuals.txt); do
+    echo "0 $iid" > roh_ind/${iid}.keep
+    plink --bfile Reindeer_maf05 --allow-extra-chr --chr-set 34 \
+          --keep roh_ind/${iid}.keep \
+          --homozyg --homozyg-window-het 3 --homozyg-window-missing 20 \
+          --out roh_ind/${iid}
+done
+
+Plotting:
+files <- Sys.glob("ROH/*.hom")
+hom <- do.call(rbind, lapply(files, function(f) read.table(f, header = TRUE, stringsAsFactors = FALSE)))
+library(readxl)
+library(tidyverse)
+meta <- as.data.frame(read_excel("Metadata.xlsx"))
+ind  <- data.frame(IID = meta$ID, Region = meta$Region, stringsAsFactors = FALSE)   # adjust column names
+ind  <- ind[!is.na(ind$Region), ]
+ind$Region <- factor(ind$Region)
+bin_labels <- c("1 - 5 Mb", "5 - 10 Mb", "> 10 Mb")
+hom$bin <- cut(hom$KB, breaks = c(1000, 5000, 10000, Inf),
+               labels = bin_labels, right = FALSE)
+hom$bin <- factor(hom$bin, levels = rev(bin_labels))
+genome <- 2.8e9
+per_bin <- hom %>%
+  group_by(IID, bin) %>%
+  summarise(FROH = sum(KB) * 1000 / genome, .groups = "drop")
+plot_df <- per_bin %>%
+  left_join(ind, by = "IID") %>%
+  filter(!is.na(Region))
+tot <- plot_df %>% group_by(IID) %>% summarise(total = sum(FROH), .groups = "drop")
+plot_df <- left_join(plot_df, tot, by = "IID") %>% arrange(Region, total)
+plot_df$IID <- factor(plot_df$IID, levels = unique(plot_df$IID))
+p <- ggplot(plot_df, aes(IID, FROH, fill = bin)) +
+  geom_col(width = 0.85) +
+  facet_grid(. ~ Region, scales = "free_x", space = "free_x", switch = "x") +
+scale_fill_viridis_d(option = "D", name = "ROH length", drop = FALSE) + 
+coord_cartesian(ylim = c(0, 1)) +
+theme_minimal() +
+theme(axis.text.x = element_text(angle = 90, size = 5, hjust = 1, vjust = 0.5),
+        strip.text.x = element_text(angle = 90, hjust = 1, size = 7),
+        strip.background = element_blank(),
+        strip.placement = "outside",
+        panel.spacing.x = unit(0.15, "lines"),
+        panel.grid.major.x = element_blank()) +
+  labs(x = NULL, y = expression(F[ROH]))
+ggsave("FROH_by_individual.png", p, width = 14, height = 6, dpi = 300)
