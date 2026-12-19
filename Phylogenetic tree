@@ -1,0 +1,6 @@
+plink2 --vcf Reindeer_maf0.05_Outgroups.vcf.gz --allow-extra-chr --chr-set 34 --set-all-var-ids @:#:\$r:\$a --new-id-max-allele-len 100 --remove admixed.remove --max-alleles 2 --snps-only just-acgt --make-bed --out tree_individuals
+plink --bfile tree_individuals --allow-extra-chr --chr-set 34 --distance square 1-ibs --out tree_dist
+
+wc -l < tree_dist.mdist.id > fastme_input.mat
+paste <(awk '{print $2}' tree_dist.mdist.id) tree_dist.mdist >> fastme_input.mat
+fastme -i fastme_input.mat -o output_tree.nwk -m BioNJ -s
