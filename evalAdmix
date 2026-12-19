@@ -1,0 +1,17 @@
+evalAdmix -plink Reindeer_pruned04.bed -fname Reindeer_pruned04_K7_run47.P -qname Reindeer_pruned04_K7_run47.Q -o K7.output.corres.txt
+
+Plotting:
+meta <- read_excel("../../../../Metadata.xlsx")
+region_levels <- as.character(readRDS("../../../../regions_ordered.rds"))
+pop <- as.character(meta$Region)
+q <- read.table("Reindeer_pruned04_K2_run5.Q")
+r <- read.table("K2.output.corres.txt")
+ord <- orderInds(pop = pop, q=q, popord = region_levels)
+png("evaladmix_K2.png", width = 2000, height = 2000, res = 200)
+plotCorRes(cor_mat = r, pop = pop, ord = ord, title = "evalAdmix K=2", max_z = 0.1, min_z = -0.1)
+dev.off()
+
+Best plot:
+png("evaladmix_K2.png", width = 2000, height = 1800, res = 200)
+plotCorRes(cor_mat = r, pop = pop, ord = ord, title = "evalAdmix K=2", max_z = 0.1, min_z = -0.1, rotatelabpop = 30, cex.lab = 1)
+dev.off()
