@@ -1,0 +1,65 @@
+The first line to get the saf file, finding the likelihood of 0/1/2 per site 
+angsd -i bam.file -anc ref.fa -doSaf 1 -GL 2 -minMapQ 30 -minQ 30 -uniqueonly 1 -remove_bads 1 -only_proper_pairs 1 -out saf.file
+
+Then the second line to calculate the sfs from saf file, calculating the total number of 0, 1 and 2 
+realSFS saf.file.idx -fold 1 > sample.sfs
+
+Collecting all SFS in one file:
+( echo -e "ID\thet"
+  for f in *.ml; do
+    awk -v id="${f%%_*}" '{h += $2/($1+$2+$3); n++} END {printf "%s\t%.8f\n", id, h/n}' "$f"
+  done ) > het_all.txt
+
+Plotting:
+library(tidyverse)
+library(readxl)
+het  <- read.table("Het/het_all.txt", header = TRUE, stringsAsFactors = FALSE)
+meta <- as.data.frame(read_excel("Metadata.xlsx"))
+het$Region <- meta$Region[match(het$ID, meta$ID)]
+het$Region <- factor(het$Region)
+n_tab <- table(het$Region)
+lab   <- setNames(paste0(names(n_tab), "\n(n=", n_tab, ")"), names(n_tab))
+pal <- c("Akia/Maniitsoq"         = "green4",
+         "Ameralik"               = "chartreuse",
+         "Inglefield"             = "darkorange",
+         "Ivittuut"               = "aquamarine",
+         "Kangerlussuaq-Sisimiut" = "turquoise",
+         "Naternaq"               = "navy",
+         "Neria"                  = "hotpink",
+         "Nuussuaq"               = "purple4",
+         "Qassit"                 = "brown4",
+         "Qeqertarsuatsiaat"      = "khaki1",
+         "South Greenland"        = "darkorchid1")
+
+p <- ggplot(het, aes(Region, het, fill = Region)) +
+  geom_boxplot(outlier.shape = NA, colour = "black") +
+  geom_jitter(width = 0.15, size = 2, alpha = 0.8,
+              colour = "black") +
+  scale_fill_manual(values = pal) +
+  scale_x_discrete(labels = lab) +
+  theme_minimal() +
+  theme(legend.position = "none",
+        axis.text.x = element_text(angle = 45, hjust = 1)) +
+  labs(x = NULL, y = "Heterozygosity")
+ggsave("heterozygosity_by_region.png", p, width = 9, height = 5, dpi = 300)
+
+
+Table of hetrozygosity:
+het <- read.table("het_all.txt", header = TRUE, comment.char = "", stringsAsFactors = FALSE)
+meta <- as.data.frame(read_excel("../Metadata.xlsx"))       # adjust column names
+het$Region <- meta$Region[match(het$ID, meta$ID)]
+het <- het[!is.na(het$Region), ]
+het_tab <- het %>%
+  group_by(Region) %>%
+  summarise(n      = n(),
+            min    = min(het),
+            q25    = quantile(het, 0.25),
+            median = median(het),
+            q75    = quantile(het, 0.75),
+            max    = max(het),
+            .groups = "drop")
+print(as.data.frame(het_tab), digits = 3)
+                   Region  n      min      q25   median      q75      max
+
+het_tab_scaled <- het_tab %>% mutate(across(min:max, ~ signif(.x * 1000, 3)))
+write.table(het_tab, "heterozygosity_region_table.tsv", sep = "\t", quote = FALSE, row.names = FALSE)
