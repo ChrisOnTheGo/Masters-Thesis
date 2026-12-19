@@ -1,0 +1,55 @@
+Running plink d-stat on the data not pruned for MAF and LD:
+plink2 --vcf Reindeer_filtered.vcf.gz --allow-extra-chr --chr-set 34  --snps-only just-acgt --max-alleles 2   --set-all-var-ids @:# --new-id-max-allele-len 100   --make-pgen --out main_cp
+plink2 --vcf Reindeer_Outgroups.vcf.gz --allow-extra-chr --chr-set 34   --snps-only just-acgt --max-alleles 2   --set-all-var-ids @:# --new-id-max-allele-len 100   --make-pgen --out out_cp
+
+awk '!/^#/{print $3}' out_cp.pvar > out_ids.txt
+plink2 --pfile main_cp --allow-extra-chr --chr-set 34 --extract out_ids.txt --make-pgen --out main_share
+
+plink2 --pfile main_shared --allow-extra-chr --chr-set 34 --make-bed --out main_bed
+plink2 --pfile out_cp --allow-extra-chr --chr-set 34 --extract out_ids.txt --make-bed --out out_bed
+plink --bfile main_bed --bmerge out_bed --allow-extra-chr --chr-set 34 --make-bed --out merged
+
+
+Creating table:
+
+library(readxl) 
+lbrary(admixtools)
+
+ID_COL <- "ID" 
+REGION_COL <- "Region" 
+meta <- read_excel("Metadata.xlsx") 
+fam <- read.table("merged.fam") 
+outgroup <- read.table("Outgroups", col.names= c("Species", "ID")) 
+pop <- data.frame(ID = fam$V2) 
+pop$Region <- meta[[REGION_COL]][match(pop$ID, meta[[ID_COL]])] 
+pop$Role <- "P2" 
+out <- pop$ID %in% outgroup$ID 
+pop$Region[out] <- outgroup$Species[match(pop$ID[out], outgroup$ID)] 
+pop$Role[out] <- "Outgroup" 
+
+pop$Role[pop$ID == "NaternaqID"] <- "P1" %pop$Role[pop$ID == "South GreenlandID"] <- "P3" 
+
+write.table(pop, "pop_file.txt", sep = "\t", quote = FALSE, row.names = FALSE) 
+
+OUTGROUP <- "Moose"  
+
+colnames(fam) <- c("FID", "IID", "PID", "MID", "SEX", "PHENO")  
+pop <- read.table("pop\_file.txt", header = TRUE, sep = "\t", stringsAsFactors= FALSE) 
+
+pop$Label <- ifelse(pop$Role == "Outgroup", pop$Region, pop$ID) 
+fam$FID <- pop$Label[match(fam$IID, pop$ID)] 
+
+file.copy("merged.bed", "dstat.bed", overwrite = TRUE) 
+file.copy("merged_auto.bim", "dstat.bim", overwrite = TRUE) 
+write.table(fam, "dstat.fam", quote = FALSE, row.names = FALSE, col.names = FALSE) 
+
+P1 <- pop$ID[pop$Role == "P1"] 
+P2 <- pop$ID[pop$Role == "P2"] 
+P3 <- pop$ID[pop$Role == "P3"] 
+
+res <- qpdstat(data = "dstat", pop1= P1, pop2 = P2, pop3 = P3, pop4 = OUTGROUP, f4mode= FALSE, blgsize = 5e6, auto_only = FALSE, allsnps = TRUE) 
+
+res <- merge(res, pop[, c("ID", "Region")], by.x = "pop2", by.y = "ID", all.x = TRUE) 
+res <- res[order(res$z), ] 
+write.table(res, "dstat_results.tsv", sep = "\t", quote = FALSE, row.names = FALSE) 
+head(res[, c("pop2", "Region", "est", "se", "z", "p", "n")], 15) 
