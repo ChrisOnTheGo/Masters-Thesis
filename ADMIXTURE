@@ -1,0 +1,35 @@
+
+
+Vizualizing ADMIXTURE:
+library(readxl)
+library(tidyverse)
+q <- read.table("chr1_Reindeer_pruned.10.Q",header=FALSE)
+colnames(q) <- paste0("Ancestry", 1:ncol(q))
+fam <- read.table("chr1_Reindeer_pruned.fam",header=FALSE)
+q$Sample <- fam$V2
+
+Order the population by adjecent regions:
+region_order <- c("South Greenland", "Ivittuut", "Neria", "Qassit","Qeqertarsuatsiaat", "Ameralik", "Akia/Maniitsoq", "Kangerlussuaq-Sisimiut", "Naternaq", "Nuussuaq", "Inglefield")
+meta <- read_excel("Metadata.xlsx")
+q_meta <- left_join(q, meta, by = c("Sample" = "ID")) %>%
+ mutate(Region = factor(Region, levels = region_order))
+
+or load:
+region_order <- readRDS("regions_ordered.rds")
+
+q_sorted <- q_meta %>% arrange(Region, Sample) 
+
+Then make a table of individuals
+q_sorted$Sample <- factor(q_sorted$Sample, levels = q_sorted$Sample) 
+q_long <- q_sorted %>%
+pivot_longer(cols = starts_with("Ancestry"), names_to = "Ancestry", values_to = "Proportions")
+
+Then create the plot
+ggplot(q_long, aes(x=Sample, y=Proportions, fill=Ancestry)) +
+geom_bar(stat = "identity") +
+facet_grid(~ Region, scales = "free_x", space = "free", switch = "x") + 
+theme_minimal() +
+theme(axis.text.x = element_text(angle = 90, hjust=1, vjust=0.5, size = 5), strip.placement = "outside", strip.text.x = element_text(angle = 90, hjust = 0, size = 8))+
+labs(x=NULL,y="Ancestry proportion")
+
+And save it: %ggsave("admix.png",width=10,height=5)
