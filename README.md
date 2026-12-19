@@ -3,9 +3,11 @@
 In this file, all my commmands are posted
 
 PCA
+
 plink2 --vcf Reindeer_maf0.05_bial.vcf.gz --allow-extra-chr --chr-set 34 --set-all-var-ids '@:#:$r:$a' --extract adj.ld.prune.ids --pca 10 --out pc
 
 Vizualizing PCA
+
 library(ggplot2)
 eigenval <- scan("pca_noprune.eigenval")
 pct_var <- eigenval / sum(eigenval) * 100
